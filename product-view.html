@@ -1,0 +1,753 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Product - DigiVault</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
+  <script src="firebase.js"></script>
+  <style>
+    body { background: var(--bg-surface); overflow-y: auto; overflow-x: hidden; }
+
+    /* â”€â”€ PAGE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+    .pv-page {
+      min-height: 100vh;
+      padding-bottom: calc(var(--nav-h) + 80px);
+      font-family: var(--font-body);
+    }
+
+    /* â”€â”€ TOP BAR â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+    .pv-topbar {
+      position: sticky; top: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 16px; height: var(--topbar-h);
+      background: transparent; transition: background .3s;
+    }
+    .pv-topbar.scrolled {
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* â”€â”€ IMAGE HERO â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+    .pv-img-hero {
+      height: 320px; background: var(--bg-surface2);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 96px; position: relative;
+      margin-top: calc(-1 * var(--topbar-h));
+    }
+    .pv-sold-hero-overlay {
+      display: none; position: absolute; inset: 0;
+      background: rgba(0,0,0,.45);
+      align-items: center; justify-content: center; z-index: 2;
+    }
+    .pv-sold-hero-overlay.active { display: flex; }
+    .pv-sold-hero-stamp {
+      border: 3px solid #ef4444; border-radius: 8px;
+      padding: 8px 22px; font-size: 28px; font-weight: 900;
+      color: #ef4444; letter-spacing: .18em; text-transform: uppercase;
+      font-family: var(--font-body); transform: rotate(-12deg); opacity: .92;
+    }
+    .pv-img-dots {
+      position: absolute; bottom: 14px; left: 50%;
+      transform: translateX(-50%); display: flex; gap: 6px; z-index: 3;
+    }
+    .pv-d-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: rgba(255,255,255,.5); transition: all .25s;
+    }
+    .pv-d-dot.active { background: #fff; width: 18px; border-radius: 3px; }
+
+    /* â”€â”€ INFO PANEL â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+    .pv-info {
+      background: #fff; border-radius: 24px 24px 0 0;
+      margin-top: -24px; position: relative; z-index: 5;
+      padding: 24px 20px 0;
+    }
+    .pv-head {
+      display: flex; justify-content: space-between;
+      align-items: flex-start; margin-bottom: 6px;
+    }
+    .pv-title {
+      font-size: 22px; font-weight: 800; color: var(--text-primary);
+      line-height: 1.2; flex: 1; margin-right: 12px;
+    }
+    .pv-status-badge {
+      font-size: 11px; font-weight: 700;
+      padding: 5px 10px; border-radius: 20px;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .pv-status-badge.available { background: #dcfce7; color: #16a34a; }
+    .pv-status-badge.sold      { background: #fee2e2; color: #ef4444; }
+
+    /* Category + Location row */
+    .pv-meta-row {
+      display: flex; align-items: center; gap: 10px;
+      margin-top: 8px; margin-bottom: 20px; flex-wrap: wrap;
+    }
+    .pv-meta-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 12px; color: var(--text-muted);
+      background: var(--bg-surface); border: 1px solid var(--border);
+      border-radius: 20px; padding: 5px 10px;
+    }
+    .pv-meta-pill svg { flex-shrink: 0; }
+
+    /* Description */
+    .pv-section { margin-bottom: 20px; }
+    .pv-section h4 {
+      font-size: 15px; font-weight: 700;
+      color: var(--text-primary); margin-bottom: 8px;
+    }
+    .pv-desc { font-size: 14px; color: var(--text-secondary); line-height: 1.7; }
+
+    /* Seller card */
+    .pv-seller-card {
+      display: flex; align-items: center; gap: 12px;
+      background: var(--bg-surface); border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 14px 16px; margin-bottom: 20px;
+    }
+    .pv-seller-av {
+      width: 44px; height: 44px; border-radius: 50%;
+      background: var(--bg-dark);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; font-weight: 700; color: #fff; flex-shrink: 0;
+    }
+    .pv-seller-info { flex: 1; }
+    .pv-seller-name  { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+    .pv-seller-label { font-size: 12px; color: var(--green); margin-top: 2px; }
+    .pv-seller-loc   {
+      font-size: 12px; color: var(--text-muted); margin-top: 4px;
+      display: flex; align-items: center; gap: 4px;
+    }
+
+    /* â”€â”€ STICKY FOOTER â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+    .pv-footer {
+      position: fixed; bottom: var(--nav-h); left: 0; right: 0; z-index: 80;
+      display: flex; align-items: center; gap: 14px;
+      padding: 14px 20px 16px; background: #fff;
+      border-top: 1px solid var(--border);
+      box-shadow: 0 -8px 24px rgba(0,0,0,.08);
+    }
+    .pv-price { font-size: 22px; font-weight: 800; color: var(--text-primary); }
+    .btn-contact {
+      flex: 1; border: none; border-radius: 50px;
+      padding: 16px 24px; font-family: var(--font-body);
+      font-size: 15px; font-weight: 600; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      gap: 8px; transition: opacity .2s, transform .2s;
+    }
+    .btn-contact.active-btn { background: var(--bg-dark); color: #fff; }
+    .btn-contact.active-btn:hover  { opacity: .88; transform: translateY(-1px); }
+    .btn-contact.active-btn:active { transform: scale(.97); }
+    .btn-contact.sold-btn {
+      background: var(--bg-surface2); color: var(--text-muted); cursor: not-allowed;
+    }
+
+    /* â”€â”€ CONTACT MODAL â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+    .pv-modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,.5);
+      z-index: 300; display: none;
+      align-items: flex-end; justify-content: center;
+      backdrop-filter: blur(4px);
+    }
+    .pv-modal-overlay.active { display: flex; }
+    .pv-modal-card {
+      background: #fff; border-radius: 28px 28px 0 0;
+      padding: 28px 24px 40px; width: 100%; max-width: 480px;
+      display: flex; flex-direction: column; gap: 16px;
+      animation: slide-up-modal .3s var(--trans);
+    }
+    .pv-modal-card h3 { font-size: 20px; font-weight: 700; color: var(--text-primary); }
+    .pv-modal-sub { font-size: 13px; color: var(--text-muted); margin-top: -8px; }
+
+    .contact-info-block {
+      background: var(--bg-surface); border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 16px 18px;
+      display: flex; align-items: center; gap: 14px;
+    }
+    .contact-platform-icon {
+      width: 42px; height: 42px; border-radius: 12px;
+      background: var(--bg-dark); color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .contact-platform-info { flex: 1; min-width: 0; }
+    .contact-platform-label {
+      font-size: 11px; font-weight: 700; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: .06em; margin-bottom: 3px;
+    }
+    .contact-platform-value {
+      font-size: 15px; font-weight: 600; color: var(--text-primary);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .contact-copy-btn {
+      width: 36px; height: 36px; border-radius: 10px;
+      border: 1.5px solid var(--border); background: #fff;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: background .2s, border-color .2s;
+      color: var(--text-muted); flex-shrink: 0;
+    }
+    .contact-copy-btn:hover { background: var(--bg-surface2); border-color: var(--text-primary); color: var(--text-primary); }
+    .contact-copy-btn.copied { border-color: var(--green); color: var(--green); background: #dcfce7; }
+
+    .btn-open-platform {
+      background: var(--bg-dark); color: #fff; border: none; border-radius: 50px;
+      padding: 16px; width: 100%; font-family: var(--font-body);
+      font-size: 15px; font-weight: 600; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: opacity .2s, transform .2s;
+    }
+    .btn-open-platform:hover  { opacity: .88; transform: translateY(-1px); }
+    .btn-open-platform:active { transform: scale(.97); }
+
+    /* â”€â”€ SOLD POPUP â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+    .pv-sold-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,.5);
+      z-index: 400; display: none;
+      align-items: flex-end; justify-content: center;
+      backdrop-filter: blur(4px);
+    }
+    .pv-sold-overlay.active { display: flex; }
+    .pv-sold-card {
+      background: #fff; border-radius: 28px 28px 0 0;
+      padding: 36px 24px 44px; width: 100%; max-width: 480px;
+      display: flex; flex-direction: column; align-items: center;
+      gap: 12px; text-align: center;
+      animation: slide-up-modal .3s var(--trans);
+    }
+    .pv-sold-icon {
+      width: 68px; height: 68px; border-radius: 50%; background: #fee2e2;
+      display: flex; align-items: center; justify-content: center; margin-bottom: 4px;
+    }
+    .pv-sold-card h3 { font-size: 22px; font-weight: 800; color: var(--text-primary); }
+    .pv-sold-card p  { font-size: 14px; color: var(--text-muted); line-height: 1.65; max-width: 260px; }
+    .btn-sold-ok {
+      background: var(--bg-dark); color: #fff; border: none; border-radius: 50px;
+      padding: 16px 40px; font-family: var(--font-body);
+      font-size: 15px; font-weight: 600; cursor: pointer;
+      margin-top: 6px; transition: opacity .2s;
+    }
+    .btn-sold-ok:hover { opacity: .88; }
+
+    @media (min-width: 480px) {
+      .pv-footer { max-width: 430px; left: 50%; right: auto; transform: translateX(-50%); }
+      .pv-page   { max-width: 430px; margin: 0 auto; }
+    }
+    @media (min-width: 1024px) {
+      html, body { overflow-y: auto !important; overflow-x: hidden !important; }
+      .pv-page {
+        margin-left: 260px !important;
+        max-width: none !important;
+        display: grid;
+        grid-template-columns: minmax(360px, 45%) minmax(420px, 55%);
+        align-items: start;
+      }
+      .pv-topbar {
+        grid-column: 1 / -1;
+        background: #fff;
+        border-bottom: 1px solid var(--border);
+        box-shadow: var(--shadow-sm);
+      }
+      .pv-img-hero {
+        grid-column: 1;
+        margin-top: 0;
+        min-height: calc(100vh - var(--topbar-h));
+        position: sticky;
+        top: var(--topbar-h);
+      }
+      .pv-info {
+        grid-column: 2;
+        margin-top: 0;
+        border-radius: 0;
+        min-height: calc(100vh - var(--topbar-h));
+      }
+      .pv-footer {
+        left: auto !important;
+        right: 0 !important;
+        transform: none !important;
+        max-width: min(56vw, 780px) !important;
+        width: calc((100vw - 260px) * 0.55);
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="pv-page">
+
+    <!-- TOP BAR -->
+    <div class="pv-topbar" id="pv-topbar">
+      <button class="back-btn dark" onclick="if(document.referrer&&document.referrer!==location.href){history.back();}else{window.location.href='index.html';}"  id="pv-back-btn">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <path d="M19 12H5M12 5l-7 7 7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+      <div style="width:40px;"></div>
+    </div>
+
+    <!-- IMAGE HERO -->
+    <div class="pv-img-hero" id="pv-img-hero">
+      <span id="pv-emoji">📦</span>
+      <div class="pv-sold-hero-overlay" id="pv-sold-hero-overlay">
+        <div class="pv-sold-hero-stamp">Sold</div>
+      </div>
+      <div class="pv-img-dots">
+        <span class="pv-d-dot active"></span>
+        <span class="pv-d-dot"></span>
+        <span class="pv-d-dot"></span>
+      </div>
+    </div>
+
+    <!-- PRODUCT INFO -->
+    <div class="pv-info">
+
+      <div class="pv-head">
+        <h2 class="pv-title" id="pv-title">Product Title</h2>
+        <div class="pv-status-badge available" id="pv-status-badge">Available</div>
+      </div>
+
+      <!-- Category Â· Location pills -->
+      <div class="pv-meta-row">
+        <span class="pv-meta-pill">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
+            <rect x="3" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="2"/>
+            <rect x="14" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="2"/>
+            <rect x="3" y="14" width="7" height="7" rx="1" stroke="currentColor" stroke-width="2"/>
+            <rect x="14" y="14" width="7" height="7" rx="1" stroke="currentColor" stroke-width="2"/>
+          </svg>
+          <span id="pv-category-text">Category</span>
+        </span>
+      <span class="pv-meta-pill" id="pv-location-pill">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" stroke="currentColor" stroke-width="2"/>
+            <circle cx="12" cy="10" r="3" stroke="currentColor" stroke-width="2"/>
+          </svg>
+          <span id="pv-location-text">Location</span>
+        </span>
+      </div>
+
+      <!-- Description -->
+      <div class="pv-section">
+        <h4>Description</h4>
+        <p class="pv-desc" id="pv-desc">Product description here.</p>
+      </div>
+
+     <!-- Seller card (normal products) -->
+      <div class="pv-seller-card" id="pv-seller-card">
+        <div class="pv-seller-av" id="pv-seller-av">S</div>
+        <div class="pv-seller-info">
+          <p class="pv-seller-name" id="pv-seller-name">Seller Name</p>
+          <p class="pv-seller-label" id="pv-seller-label">Trusted Seller</p>
+          <p class="pv-seller-loc">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" stroke="currentColor" stroke-width="2.2"/>
+              <circle cx="12" cy="10" r="3" stroke="currentColor" stroke-width="2.2"/>
+            </svg>
+            <span id="pv-seller-loc-text">Location</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Company info block (Our Store products only) -->
+      <div id="pv-store-card" style="display:none; align-items:center; gap:14px; background:linear-gradient(135deg,#0a0a0f,#1a1a2e); border-radius:var(--radius-md); padding:16px 18px; margin-bottom:20px;">
+        <div style="width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#d4af37,#b8960c);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <svg width="22" height="22" viewBox="0 0 48 48" fill="none"><path d="M14 16l10-6 10 6v12l-10 6-10-6V16z" stroke="white" stroke-width="2" fill="none"/><path d="M14 16l10 6 10-6" stroke="white" stroke-width="2"/><path d="M24 22v12" stroke="white" stroke-width="2"/></svg>
+        </div>
+        <div style="flex:1;">
+          <p style="font-size:14px;font-weight:700;color:#fff;margin:0;">DigiVault Official Store</p>
+          <p style="font-size:12px;color:#d4af37;margin:3px 0 0;display:flex;align-items:center;gap:5px;">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="#d4af37"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+            Trusted products sold directly by DigiVault
+          </p>
+        </div>
+      </div>
+
+      <div style="height:160px;"></div>
+    </div>
+  </div>
+
+ <!-- STICKY FOOTER -->
+  <div class="pv-footer" style="flex-wrap:wrap; gap:10px; padding-bottom:18px;">
+    <div style="display:flex; align-items:center; gap:14px; width:100%;">
+      <div class="pv-price" id="pv-price">$0.00</div>
+      <button class="btn-contact active-btn" id="btn-contact" onclick="handleContactClick()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" stroke="currentColor" stroke-width="1.5"/>
+        </svg>
+        Contact Seller
+      </button>
+    </div>
+    <p id="pv-seller-warning" style="display:none; width:100%; margin:0; padding:8px 12px; background:#fafaf8; border:1px solid #e8e4dc; border-radius:10px; font-size:11px; color:#888; line-height:1.55; text-align:center; letter-spacing:.01em;">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" style="display:inline;vertical-align:middle;margin-right:4px;flex-shrink:0;"><circle cx="12" cy="12" r="10" stroke="#bbb" stroke-width="2"/><path d="M12 8v4M12 16h.01" stroke="#bbb" stroke-width="2" stroke-linecap="round"/></svg>
+      This item is sold by an independent seller. DigiVault is not responsible for private seller transactions.
+    </p>
+  </div>
+  <!-- CONTACT MODAL -->
+  <div class="pv-modal-overlay" id="contact-modal" onclick="closeContactModal(event)">
+    <div class="pv-modal-card">
+      <h3>Contact Seller</h3>
+      <p class="pv-modal-sub">Reach the seller directly via their preferred platform.</p>
+
+      <div class="contact-info-block">
+        <div class="contact-platform-icon" id="modal-icon"></div>
+        <div class="contact-platform-info">
+          <div class="contact-platform-label" id="modal-label">Platform</div>
+          <div class="contact-platform-value" id="modal-value">-</div>
+        </div>
+        <button class="contact-copy-btn" id="copy-btn" onclick="copyContact()">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+            <rect x="9" y="9" width="13" height="13" rx="2" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <button class="btn-open-platform" id="open-btn" onclick="openPlatform()">
+        <span id="open-btn-label">Open</span>
+      </button>
+
+      <button class="btn-outline full" onclick="document.getElementById('contact-modal').classList.remove('active')">Close</button>
+    </div>
+  </div>
+
+  <!-- SOLD POPUP -->
+  <div class="pv-sold-overlay" id="sold-modal" onclick="closeSoldModal(event)">
+    <div class="pv-sold-card">
+      <div class="pv-sold-icon">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="10" stroke="#ef4444" stroke-width="1.5"/>
+          <path d="M15 9l-6 6M9 9l6 6" stroke="#ef4444" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <h3>Item Already Sold</h3>
+      <p>This item has been sold and is no longer available. Check out other listings in the marketplace.</p>
+      <button class="btn-sold-ok" onclick="document.getElementById('sold-modal').classList.remove('active')">Got It</button>
+      <button class="btn-outline full" onclick="window.location.href='index.html'" style="margin-top:4px;">Browse More</button>
+    </div>
+  </div>
+
+  <!-- DESKTOP SIDEBAR -->
+  <div class="side-menu-overlay" id="side-overlay" onclick="this.classList.remove('open');document.getElementById('side-menu').classList.remove('open');"></div>
+  <div class="side-menu" id="side-menu">
+    <div class="side-brand">
+      <div class="side-brand-icon">
+        <svg width="20" height="20" viewBox="0 0 48 48" fill="none">
+          <path d="M14 16l10-6 10 6v12l-10 6-10-6V16z" stroke="white" stroke-width="1.5" fill="none"/>
+          <path d="M14 16l10 6 10-6" stroke="white" stroke-width="1.5"/>
+          <path d="M24 22v12" stroke="white" stroke-width="1.5"/>
+        </svg>
+      </div>
+      <span class="side-brand-name">DigiVault</span>
+    </div>
+    <div class="side-menu-header">
+      <div class="side-avatar">D</div>
+      <div><p class="side-name">DigiVault User</p><p class="side-email">user@digvault.com</p></div>
+    </div>
+    <nav class="side-nav">
+      <a href="index.html">Home</a>
+      <a href="index.html">Categories</a>
+      <a href="post.html">Post Item</a>
+      <a href="our-store.html">Our Store</a>
+      <div class="side-nav-divider side-desktop-hide"></div>
+      <a href="index.html#coins">Buy Coins</a>
+      <a class="side-desktop-hide" href="index.html#notifications">Notifications</a>
+      <a class="side-desktop-hide" href="index.html#settings">Settings</a>
+      <a href="profile.html">My Profile</a>
+      <a class="side-desktop-hide" href="my-posts.html">My Posts</a>
+    </nav>
+    <button class="side-logout" onclick="doLogout()">Logout</button>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <nav class="ext-bottom-nav">
+    <a class="ext-nav-btn" href="index.html">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="1.8"/><polyline points="9 22 9 12 15 12 15 22" stroke="currentColor" stroke-width="1.8"/></svg>
+      <span>Home</span>
+    </a>
+    <a class="ext-nav-btn" href="index.html#categories">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.8"/><rect x="14" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="14" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.8"/><rect x="14" y="14" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.8"/></svg>
+      <span>Categories</span>
+    </a>
+    <a class="ext-nav-btn ext-post-btn" href="post.html">
+      <div class="ext-post-circle">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+          <path d="M12 5v14M5 12h14" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <span>Post</span>
+    </a>
+    <a class="ext-nav-btn" href="our-store.html">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+        <path d="M3 9l1-5h16l1 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M3 9h18v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9z" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M9 21V13h6v8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>Our Store</span>
+    </a>
+    <a class="ext-nav-btn" href="profile.html">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="7" r="4" stroke="currentColor" stroke-width="1.8"/></svg>
+      <span>Profile</span>
+    </a>
+  </nav>
+
+  <script src="data.js"></script>
+  <script>
+    let currentProduct = null;
+
+    /* â”€â”€ Sidebar user info (non-blocking) â”€â”€â”€â”€â”€â”€â”€ */
+    window.DVAuth.onAuthStateChanged(user => {
+      if (!user) return;
+      window.DVDB.doc(`users/${user.uid}`).get().then(snap => {
+        if (!snap.exists) return;
+        const d = snap.data();
+        if (typeof dvApplySideUserUI === 'function') {
+          dvApplySideUserUI(d.name || user.email, user.email, d.avatarLetter || 'D');
+        }
+      }).catch(() => {});
+    });
+/* â”€â”€ Boot: load product â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+window.addEventListener('DOMContentLoaded', async () => {
+  let p = null;
+  try { p = JSON.parse(localStorage.getItem('dv_product')); } catch (e) {}
+
+  const docId = p && (p.firestoreId || (typeof p.id === 'string' ? p.id : null));
+
+  if (docId && window.DVDB) {
+    try {
+      const snap = await window.DVDB.collection('products').doc(docId).get();
+
+      if (snap.exists) {
+        const data = snap.data() || {};
+
+        p = {
+          ...data,
+          id: snap.id,
+          firestoreId: snap.id,
+          title: data.title || p?.title || 'Untitled Product',
+          sub: data.category || data.sub || p?.sub || 'Other Digital',
+          price: data.priceDisplay || data.price || p?.price || '$0.00',
+          desc: data.description || data.desc || p?.desc || '',
+          seller: data.ownerName || data.seller || p?.seller || 'Seller',
+          emoji: data.emoji || p?.emoji || '📦',
+          status: (data.status || p?.status || 'live').toString().toLowerCase(),
+          contact: data.contact || {
+            platform: data.contactPlatform || p?.contact?.platform || 'other',
+            value: data.contactValue || p?.contact?.value || ''
+          }
+        };
+
+        window.DVDB.collection('products').doc(docId)
+          .update({ views: firebase.firestore.FieldValue.increment(1) })
+          .catch(() => {});
+      }
+
+    } catch (_) {}
+  }
+
+  if (!p) {
+   p = PRODUCTS.find(x => x.seller) || PRODUCTS[0];
+  }
+
+  currentProduct = p;
+  renderProduct(p);
+});
+/* Render */
+function renderProduct(p) {
+  const isStoreProduct =
+    p.isStoreProduct === true ||
+    p.role === 'admin' ||
+    p.source === 'admin';
+
+  const sold =
+    (p.status || '').toString().toLowerCase() === 'sold';
+
+  document.title = `${p.title} - DigiVault`;
+  document.getElementById('pv-title').textContent = p.title;
+  document.getElementById('pv-category-text').textContent =
+    p.sub || p.category || 'Other Digital';
+
+  document.getElementById('pv-desc').textContent =
+    p.desc || '';
+
+  document.getElementById('pv-emoji').textContent =
+    p.emoji || '📦';
+
+  document.getElementById('pv-img-hero').style.background =
+    isStoreProduct
+      ? 'linear-gradient(135deg,#0a0a0f,#1a1a2e)'
+      : cardBg(p.sub || p.category);
+
+  if (isStoreProduct) {
+
+    document.getElementById('pv-location-text').textContent =
+      p.location || 'Instant Delivery';
+
+    document.getElementById('pv-seller-card').style.display = 'none';
+    document.getElementById('pv-store-card').style.display = 'flex';
+
+    const rawPrice = p.priceDisplay || p.price || '';
+    const numMatch = rawPrice.replace(/[^0-9.]/g, '');
+    const coinVal = numMatch
+      ? parseFloat(numMatch).toFixed(0)
+      : '0';
+
+    document.getElementById('pv-price').textContent =
+      coinVal + ' Coins';
+
+    const warn = document.getElementById('pv-seller-warning');
+    if (warn) warn.style.display = 'none';
+
+  } else {
+
+    document.getElementById('pv-location-text').textContent =
+      p.location || 'Not specified';
+
+    document.getElementById('pv-seller-card').style.display = 'flex';
+    document.getElementById('pv-store-card').style.display = 'none';
+
+    document.getElementById('pv-seller-name').textContent =
+      p.seller || 'Seller';
+
+    document.getElementById('pv-seller-loc-text').textContent =
+      p.location || 'Not specified';
+
+    const av = document.getElementById('pv-seller-av');
+    av.textContent =
+      (p.seller || 'S')[0].toUpperCase();
+
+    const sellerLabel =
+      document.getElementById('pv-seller-label');
+
+    if (sellerLabel) {
+      sellerLabel.textContent = 'Trusted Seller';
+    }
+
+    document.getElementById('pv-price').textContent =
+      p.price || p.priceDisplay || '$0.00';
+
+    const warn = document.getElementById('pv-seller-warning');
+    if (warn) warn.style.display = 'block';
+  }
+
+  applySoldState(sold, isStoreProduct);
+}
+    function applySoldState(sold, isStoreProduct) {
+      const badge = document.getElementById('pv-status-badge');
+      const btn = document.getElementById('btn-contact');
+      const overlay = document.getElementById('pv-sold-hero-overlay');
+
+      if (sold) {
+        badge.textContent = 'Sold';
+        badge.className = 'pv-status-badge sold';
+        btn.className = 'btn-contact sold-btn';
+        btn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5"/><path d="M15 9l-6 6M9 9l6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> Item Sold`;
+        overlay.classList.add('active');
+      } else {
+        badge.textContent = 'Available';
+        badge.className = 'pv-status-badge available';
+        btn.className = 'btn-contact active-btn';
+        btn.innerHTML = isStoreProduct
+          ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm-10 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg> Buy Now`
+          : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" stroke="currentColor" stroke-width="1.5"/></svg> Contact Seller`;
+        overlay.classList.remove('active');
+      }
+    }
+
+    function handleContactClick() {
+      const isStoreProduct = currentProduct.isStoreProduct === true || currentProduct.role === 'admin' || currentProduct.source === 'admin';
+      const sold = (currentProduct.status || '').toString().toLowerCase() === 'sold';
+      if (sold) {
+        document.getElementById('sold-modal').classList.add('active');
+        return;
+      }
+      if (isStoreProduct) {
+        const btn = document.getElementById('btn-contact');
+        const orig = btn.innerHTML;
+        btn.innerHTML = 'Added to Cart';
+        btn.style.background = '#22c55e';
+        setTimeout(() => { btn.innerHTML = orig; btn.style.background = ''; }, 2000);
+        return;
+      }
+      openContactModal();
+    }
+
+   function openContactModal() {
+      const p = currentProduct;
+      const contact = p.contact
+        || (p.contactPlatform ? { platform: p.contactPlatform, value: p.contactValue || '' } : null)
+        || { platform: 'other', value: 'Contact not provided' };
+      const platform = contact.platform || p.contactPlatform || 'other';
+      const value = contact.value || p.contactValue || 'Not provided';
+      const meta = PLATFORM_META[platform] || PLATFORM_META.other;
+      document.getElementById('modal-icon').innerHTML = meta.icon;
+      document.getElementById('modal-label').textContent = meta.label;
+      document.getElementById('modal-value').textContent = value;
+      document.getElementById('open-btn').style.display = 'none';
+      resetCopyBtn();
+      document.getElementById('contact-modal').classList.add('active');
+    }
+
+    function closeContactModal(e) {
+      if (e.target === e.currentTarget) {
+        document.getElementById('contact-modal').classList.remove('active');
+      }
+    }
+
+    function copyContact() {
+      const val = document.getElementById('modal-value').textContent;
+      navigator.clipboard.writeText(val).catch(() => {
+        const ta = document.createElement('textarea');
+        ta.value = val; document.body.appendChild(ta); ta.select();
+        document.execCommand('copy'); ta.remove();
+      });
+      const btn = document.getElementById('copy-btn');
+      btn.classList.add('copied');
+      btn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><polyline points="20 6 9 17 4 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      setTimeout(resetCopyBtn, 2200);
+    }
+
+    function resetCopyBtn() {
+      const btn = document.getElementById('copy-btn');
+      if (!btn) return;
+      btn.classList.remove('copied');
+      btn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+    }
+
+    function openPlatform() {
+      if (!currentProduct) return;
+      const contact = currentProduct.contact
+        || (currentProduct.contactPlatform ? { platform: currentProduct.contactPlatform, value: currentProduct.contactValue || '' } : null)
+        || { platform: 'other', value: '' };
+      const platform = (contact.platform || 'other').toString();
+      const value = (contact.value || '').toString().trim();
+      const meta = PLATFORM_META[platform] || PLATFORM_META.other;
+      if (!value || !meta || typeof meta.action !== 'function') return;
+      const url = meta.action(value);
+      if (url) window.open(url, '_blank', 'noopener');
+    }
+
+    /* â”€â”€ Sold modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+    function closeSoldModal(e) {
+      if (e.target === e.currentTarget) {
+        document.getElementById('sold-modal').classList.remove('active');
+      }
+    }
+
+    /* â”€â”€ Topbar scroll â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+    window.addEventListener('scroll', () => {
+      document.getElementById('pv-topbar').classList.toggle('scrolled', window.scrollY > 260);
+    });
+  </script>
+</body>
+</html>
+
+
+

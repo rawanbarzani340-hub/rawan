@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Admin Panel – DigiVault</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <script src="firebase.js"></script>
+  <script src="data.js"></script>
+  <style>
+    body { background: var(--bg-surface); overflow-y: auto; overflow-x: hidden; }
+
+ .adm-page{
+  min-height:100vh;
+  padding-bottom:40px;
+  font-family:var(--font-body);
+
+  width:100%;
+  max-width:1400px;
+  margin:0 auto;
+  padding-left:24px;
+  padding-right:24px;
+}
+
+    .adm-topbar {
+      height: var(--topbar-h);
+      display: flex; align-items: center; gap: 12px;
+      padding: 0 20px;
+      background: var(--bg-dark);
+      position: sticky; top: 0; z-index: 50;
+    }
+    .adm-topbar-left { display: flex; align-items: center; gap: 10px; flex: 1; }
+    .adm-logo { font-family: var(--font-display); font-size: 20px; font-weight: 600; color: #fff; }
+    .adm-badge {
+      background: #ef4444; color: #fff;
+      font-size: 10px; font-weight: 700;
+      padding: 2px 8px; border-radius: 20px;
+      text-transform: uppercase; letter-spacing: .06em;
+    }
+    .adm-logout-btn {
+      background: rgba(255,255,255,.1); color: rgba(255,255,255,.7);
+      border: 1px solid rgba(255,255,255,.15);
+      border-radius: 20px; padding: 7px 14px;
+      font-family: var(--font-body); font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: background .2s;
+    }
+    .adm-logout-btn:hover { background: rgba(255,255,255,.18); color: #fff; }
+
+    .adm-tabs {
+      display: flex; background: #fff;
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: var(--topbar-h); z-index: 40;
+      overflow-x: auto; scrollbar-width: none;
+    }
+    .adm-tabs::-webkit-scrollbar { display: none; }
+    .adm-tab {
+      flex: 1; min-width: 80px;
+      padding: 14px 8px; background: none; border: none;
+      border-bottom: 2.5px solid transparent;
+      font-family: var(--font-body); font-size: 12px; font-weight: 600;
+      color: var(--text-muted); cursor: pointer;
+      transition: color .2s, border-color .2s;
+      white-space: nowrap; text-align: center;
+    }
+    .adm-tab.active { color: var(--text-primary); border-bottom-color: var(--text-primary); }
+    .adm-tab:hover  { color: var(--text-secondary); }
+
+    .adm-panel { display: none; padding: 0; }
+    .adm-panel.active { display: block; }
+
+    .adm-section-label {
+      padding: 20px 20px 10px; font-size: 11px; font-weight: 700;
+      color: var(--text-muted); text-transform: uppercase; letter-spacing: .06em;
+    }
+
+    .adm-stats-grid {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 12px; padding: 16px 16px 0;
+    }
+    .adm-stat-card {
+      background: #fff; border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 18px 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .adm-stat-card .stat-val {
+      font-size: 28px; font-weight: 800; color: var(--text-primary);
+      font-family: var(--font-display); line-height: 1;
+    }
+    .adm-stat-card .stat-lbl {
+      font-size: 12px; color: var(--text-muted); margin-top: 6px;
+    }
+    .adm-stat-card .stat-icon {
+      font-size: 22px; margin-bottom: 10px;
+    }
+    .adm-stat-card.hero {
+      grid-column: 1 / -1;
+      background: linear-gradient(135deg, #0a0a0f 0%, #1a1a2e 100%);
+      display: flex; align-items: center; gap: 16px;
+    }
+    .adm-stat-card.hero .stat-val  { color: #d4af37; font-size: 36px; }
+    .adm-stat-card.hero .stat-lbl  { color: rgba(255,255,255,.5); }
+    .adm-stat-card.hero .stat-icon { font-size: 32px; margin: 0; }
+
+    .adm-quick-actions { display: flex; gap: 10px; padding: 16px; }
+    .adm-quick-btn {
+      flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px;
+      background: var(--bg-dark); color: #fff;
+      border: none; border-radius: var(--radius-md); padding: 14px;
+      font-family: var(--font-body); font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: opacity .2s;
+    }
+    .adm-quick-btn:hover { opacity: .85; }
+    .adm-quick-btn.outline {
+      background: #fff; color: var(--text-primary);
+      border: 1.5px solid var(--border);
+    }
+    .adm-quick-btn.outline:hover { background: var(--bg-surface); }
+
+    .adm-add-form {
+      margin: 0 16px;
+      background: #fff; border: 1px solid var(--border);
+      border-radius: var(--radius-md); overflow: hidden;
+      box-shadow: var(--shadow-sm);
+      display: none;
+    }
+    .adm-add-form.open { display: block; }
+    .adm-form-header {
+      padding: 16px 16px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .adm-form-header h4 { font-size: 15px; font-weight: 700; color: var(--text-primary); }
+    .adm-form-close {
+      width: 30px; height: 30px; border-radius: 50%;
+      background: var(--bg-surface); border: none;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; color: var(--text-secondary);
+    }
+    .adm-form-close:hover { background: var(--bg-surface2); }
+    .adm-form-field { padding: 0 16px; border-bottom: 1px solid var(--border); }
+    .adm-form-field:last-of-type { border-bottom: none; }
+    .adm-form-field label {
+      display: block; font-size: 11px; font-weight: 700;
+      color: var(--text-muted); text-transform: uppercase;
+      letter-spacing: .06em; padding-top: 12px; margin-bottom: 4px;
+    }
+    .adm-form-field input,
+    .adm-form-field select {
+      width: 100%; border: none; outline: none;
+      font-family: var(--font-body); font-size: 15px;
+      color: var(--text-primary); background: transparent;
+      padding: 4px 0 12px;
+    }
+    .adm-form-field select { cursor: pointer; }
+    .adm-form-submit {
+      display: block; width: calc(100% - 32px); margin: 16px;
+      background: var(--bg-dark); color: #fff; border: none;
+      border-radius: 50px; padding: 15px;
+      font-family: var(--font-body); font-size: 15px; font-weight: 700;
+      cursor: pointer; transition: opacity .2s;
+    }
+    .adm-form-submit:hover { opacity: .85; }
+
+    .adm-product-list { padding: 0 16px; display: flex; flex-direction: column; gap: 10px; }
+    .adm-product-row {
+      background: #fff; border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 12px 14px;
+      display: flex; align-items: center; gap: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+    .adm-product-emoji {
+      width: 44px; height: 44px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; flex-shrink: 0;
+    }
+    .adm-product-info { flex: 1; min-width: 0; }
+    .adm-product-title {
+      font-size: 13px; font-weight: 700; color: var(--text-primary);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .adm-product-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+    .adm-product-price { font-size: 13px; font-weight: 700; color: var(--text-primary); margin-top: 2px; }
+    .adm-del-btn {
+      width: 32px; height: 32px; border-radius: 8px;
+      background: #fef2f2; border: 1.5px solid #fecaca;
+      color: #ef4444; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; flex-shrink: 0; transition: background .2s;
+    }
+    .adm-del-btn:hover { background: #fee2e2; }
+
+    .adm-users-list { padding: 0 16px; display: flex; flex-direction: column; gap: 10px; }
+    .adm-user-row {
+      background: #fff; border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 14px 16px;
+      display: flex; align-items: center; gap: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+    .adm-user-av {
+      width: 42px; height: 42px; border-radius: 50%;
+      background: var(--bg-dark); color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; font-weight: 700; flex-shrink: 0;
+    }
+    .adm-user-info { flex: 1; min-width: 0; }
+    .adm-user-name  { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+    .adm-user-email { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+    .adm-user-coins {
+      display: flex; align-items: center; gap: 4px;
+      font-size: 12px; font-weight: 600; color: #92400e;
+      background: var(--gold-light); border-radius: 20px; padding: 4px 10px;
+      white-space: nowrap; margin-top: 4px;
+    }
+    .adm-send-coins-btn {
+      background: var(--bg-dark); color: #fff; border: none;
+      border-radius: 20px; padding: 8px 14px;
+      font-family: var(--font-body); font-size: 12px; font-weight: 600;
+      cursor: pointer; flex-shrink: 0; transition: opacity .2s;
+    }
+    .adm-send-coins-btn:hover { opacity: .85; }
+
+    .adm-modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,.5);
+      z-index: 300; display: none;
+      align-items: flex-end; justify-content: center;
+      backdrop-filter: blur(4px);
+    }
+    .adm-modal-overlay.active { display: flex; }
+    .adm-modal-card {
+      background: #fff; border-radius: 28px 28px 0 0;
+      padding: 28px 24px 44px; width: 100%; max-width: 560px;
+      display: flex; flex-direction: column; gap: 14px;
+      animation: slide-up-modal .3s var(--trans);
+    }
+    .adm-modal-card h3 { font-size: 20px; font-weight: 700; color: var(--text-primary); }
+    .adm-modal-card p  { font-size: 14px; color: var(--text-muted); }
+    .adm-coins-input-wrap {
+      background: var(--bg-surface); border: 1.5px solid var(--border);
+      border-radius: var(--radius-md); padding: 16px;
+      display: flex; align-items: center; gap: 12px;
+    }
+    .adm-coins-input-wrap svg { color: var(--gold); flex-shrink: 0; }
+    .adm-coins-input {
+      flex: 1; border: none; outline: none; background: none;
+      font-family: var(--font-display); font-size: 28px; font-weight: 800;
+      color: var(--text-primary); width: 100%;
+    }
+    .adm-coins-input::placeholder { color: var(--border); }
+
+    .adm-confirm-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,.5);
+      z-index: 400; display: none;
+      align-items: flex-end; justify-content: center;
+      backdrop-filter: blur(4px);
+    }
+    .adm-confirm-overlay.active { display: flex; }
+    .adm-confirm-card {
+      background: #fff; border-radius: 28px 28px 0 0;
+      padding: 28px 24px 44px; width: 100%; max-width: 560px;
+      display: flex; flex-direction: column; gap: 14px;
+      animation: slide-up-modal .3s var(--trans);
+    }
+    .adm-confirm-card h3 { font-size: 20px; font-weight: 700; color: var(--text-primary); }
+    .adm-confirm-card p  { font-size: 14px; color: var(--text-muted); line-height: 1.6; }
+
+    @media (min-width: 768px) {
+      .adm-stats-grid { grid-template-columns: repeat(4, 1fr); }
+      .adm-stat-card.hero { grid-column: auto; }
+    }
+    @media (min-width: 1200px){
+
+  .adm-stats-grid{
+    grid-template-columns:repeat(5,1fr);
+    gap:20px;
+    padding:24px 0 0;
+  }
+
+  .adm-quick-actions{
+    gap:16px;
+    padding:24px 0;
+  }
+
+  .adm-product-list,
+  .adm-users-list{
+    padding:0;
+  }
+
+  .adm-panel{
+    padding-bottom:40px;
+  }
+
+}
+  </style>
+</head>
+<body>
+
+  <!-- ADMIN PANEL -->
+  <div class="adm-page" id="adm-panel" style="display:none;">
+
+    <!-- TOP BAR -->
+    <div class="adm-topbar">
+      <div class="adm-topbar-left">
+        <span class="adm-logo">DigiVault</span>
+        <span class="adm-badge">Admin</span>
+      </div>
+      <button class="adm-logout-btn" onclick="doLogout()">Logout</button>
+    </div>
+
+    <!-- TABS -->
+    <div class="adm-tabs">
+      <button class="adm-tab active" onclick="switchTab('dashboard',this)">📊 Dashboard</button>
+      <button class="adm-tab" onclick="switchTab('store',this)">🏪 Store</button>
+      <button class="adm-tab" onclick="switchTab('marketplace',this)">🛒 Marketplace</button>
+      <button class="adm-tab" onclick="switchTab('users',this)">👥 Users</button>
+    </div>
+
+    <!-- ── DASHBOARD ── -->
+    <div class="adm-panel active" id="panel-dashboard">
+      <div class="adm-stats-grid">
+        <div class="adm-stat-card hero">
+          <div>
+            <div class="stat-icon">🪙</div>
+            <div class="stat-val">∞</div>
+            <div class="stat-lbl">Admin Coins Balance</div>
+          </div>
+        </div>
+        <div class="adm-stat-card">
+          <div class="stat-icon">🛒</div>
+          <div class="stat-val" id="dash-marketplace">12</div>
+          <div class="stat-lbl">Marketplace Posts</div>
+        </div>
+        <div class="adm-stat-card">
+          <div class="stat-icon">🏪</div>
+          <div class="stat-val" id="dash-store">8</div>
+          <div class="stat-lbl">Store Products</div>
+        </div>
+        <div class="adm-stat-card">
+          <div class="stat-icon">👥</div>
+          <div class="stat-val" id="dash-users">0</div>
+          <div class="stat-lbl">Registered Users</div>
+        </div>
+        <div class="adm-stat-card">
+          <div class="stat-icon">✅</div>
+          <div class="stat-val" id="dash-sold">—</div>
+          <div class="stat-lbl">Items Sold</div>
+        </div>
+      </div>
+      <div class="adm-section-label">Quick Actions</div>
+      <div class="adm-quick-actions">
+        <button class="adm-quick-btn" onclick="goToPostPage()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+          Add to Store
+        </button>
+        <button class="adm-quick-btn outline" onclick="openPostsManager()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          Manage Posts
+        </button>
+      </div>
+      <div class="adm-section-label">Recent Marketplace Posts</div>
+      <div class="adm-product-list" id="dash-recent"></div>
+      <div style="height:24px;"></div>
+    </div>
+
+    <!-- ── STORE ── -->
+    <div class="adm-panel" id="panel-store">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 16px 0;">
+        <div class="adm-section-label" style="padding:0;">Our Store Products</div>
+        <button class="adm-send-coins-btn" onclick="goToPostPage()" id="add-form-toggle-btn">
+          + Add Product
+        </button>
+      </div>
+
+      <!-- Add Product Form -->
+      <div class="adm-add-form" id="adm-add-form" style="margin-top:12px;">
+        <div class="adm-form-header">
+          <h4>New Store Product</h4>
+          <button class="adm-form-close" onclick="closeAddForm()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <div class="adm-form-field">
+          <label>Emoji / Icon</label>
+          <input type="text" id="af-emoji" placeholder="e.g. 🎮" maxlength="4" />
+        </div>
+        <div class="adm-form-field">
+          <label>Product Title</label>
+          <input type="text" id="af-title" placeholder="e.g. Valorant Account" maxlength="60" />
+        </div>
+        <div class="adm-form-field">
+          <label>Category</label>
+          <select id="af-sub">
+            <option value="Game Accounts">Game Accounts</option>
+            <option value="Website Templates">Website Templates</option>
+            <option value="Canva Templates">Canva Templates</option>
+            <option value="AI Tools">AI Tools</option>
+            <option value="Social Media">Social Media</option>
+            <option value="Other Digital">Other Digital</option>
+          </select>
+        </div>
+        <div class="adm-form-field">
+          <label>Price (USD)</label>
+          <input type="text" id="af-price" placeholder="e.g. $29.99" />
+        </div>
+        <button class="adm-form-submit" onclick="submitAddProduct()">Add to Store</button>
+      </div>
+
+      <div style="height:12px;"></div>
+      <div class="adm-product-list" id="store-product-list"></div>
+      <div style="height:24px;"></div>
+    </div>
+
+    <!-- ── MARKETPLACE ── -->
+    <div class="adm-panel" id="panel-marketplace">
+      <div class="adm-section-label">All Marketplace Posts</div>
+      <div style="padding:0 16px 12px;">
+        <div style="background:#fff;border:1.5px solid var(--border);border-radius:var(--radius-md);display:flex;align-items:center;gap:10px;padding:10px 14px;">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="8" stroke="currentColor" stroke-width="2"/><path d="M21 21l-4.35-4.35" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <input type="text" id="mp-search" placeholder="Search posts…" oninput="renderMarketplace()" style="border:none;outline:none;font-family:var(--font-body);font-size:14px;width:100%;background:none;color:var(--text-primary);" />
+        </div>
+      </div>
+      <div class="adm-product-list" id="marketplace-list"></div>
+      <div style="height:24px;"></div>
+    </div>
+
+    <!-- ── USERS ── -->
+    <div class="adm-panel" id="panel-users">
+      <div class="adm-section-label">Registered Users</div>
+      <div class="adm-users-list" id="users-list"></div>
+      <div style="height:24px;"></div>
+    </div>
+
+  </div><!-- /adm-panel -->
+
+  <!-- SEND COINS MODAL -->
+  <div class="adm-modal-overlay" id="coins-modal" onclick="if(event.target===this)this.classList.remove('active')">
+    <div class="adm-modal-card">
+      <h3>Send Coins</h3>
+      <p>Sending coins to: <strong id="coins-modal-user">—</strong></p>
+      <div class="adm-coins-input-wrap">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="#f59e0b" stroke-width="1.5"/><path d="M12 7v2m0 6v2M9 12h6" stroke="#f59e0b" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <input class="adm-coins-input" type="number" id="coins-amount" placeholder="0" min="1" step="1" />
+      </div>
+      <button class="btn-primary full" onclick="confirmSendCoins()">Send Coins</button>
+      <button class="btn-outline full" onclick="document.getElementById('coins-modal').classList.remove('active')">Cancel</button>
+    </div>
+  </div>
+
+  <!-- CONFIRM DELETE MODAL -->
+  <div class="adm-confirm-overlay" id="confirm-modal" onclick="if(event.target===this)this.classList.remove('active')">
+    <div class="adm-confirm-card">
+      <h3 id="confirm-title">Confirm Delete</h3>
+      <p id="confirm-desc">Are you sure? This cannot be undone.</p>
+      <button class="btn-danger" id="confirm-action-btn">Delete</button>
+      <button class="btn-outline full" onclick="document.getElementById('confirm-modal').classList.remove('active')">Cancel</button>
+    </div>
+  </div>
+
+    <script>
+    const ADMIN_EMAIL = 'ra1@gmail.com';
+    const appState = {
+      currentUser: null,
+      products: [],
+      users: [],
+    };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (!window.DVAuth || !window.DVDB) {
+        window.location.replace('index.html');
+        return;
+      }
+
+      setLoadingState();
+
+      window.DVAuth.onAuthStateChanged(async (user) => {
+        if (!user) {
+          window.location.replace('index.html');
+          return;
+        }
+
+        try {
+          const snap = await window.DVDB.doc(`users/${user.uid}`).get();
+          const data = snap.exists ? snap.data() : {};
+          const email = (user.email || '').trim().toLowerCase();
+          const isAdminUser = email === ADMIN_EMAIL || data.role === 'admin';
+
+          if (!isAdminUser) {
+            window.location.replace('index.html');
+            return;
+          }
+
+          appState.currentUser = user;
+          showPanel();
+          await refreshAllData();
+        } catch (_) {
+          window.location.replace('index.html');
+        }
+      });
+    });
+
+    function showPanel() {
+      const panel = document.getElementById('adm-panel');
+      if (panel) panel.style.display = 'block';
+    }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll('.adm-panel').forEach((p) => p.classList.remove('active'));
+      document.querySelectorAll('.adm-tab').forEach((b) => b.classList.remove('active'));
+      document.getElementById(`panel-${id}`).classList.add('active');
+      if (btn) btn.classList.add('active');
+    }
+
+    function goToPostPage() {
+      window.location.href = 'post.html';
+    }
+
+    function openPostsManager() {
+      const tabBtn = document.querySelectorAll('.adm-tab')[2];
+      switchTab('marketplace', tabBtn);
+      const target = document.getElementById('marketplace-list');
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function openAddForm() { goToPostPage(); }
+    function closeAddForm() {
+      const form = document.getElementById('adm-add-form');
+      if (form) form.classList.remove('open');
+    }
+    function submitAddProduct() { goToPostPage(); }
+
+    function setLoadingState() {
+      const loading = '<p style="text-align:center;color:var(--text-muted);padding:32px;font-size:14px;">Loading...</p>';
+      ['dash-recent', 'store-product-list', 'marketplace-list', 'users-list'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = loading;
+      });
+      const dashStore = document.getElementById('dash-store');
+      const dashMp = document.getElementById('dash-marketplace');
+      const dashUsers = document.getElementById('dash-users');
+      const dashSold = document.getElementById('dash-sold');
+      if (dashStore) dashStore.textContent = '...';
+      if (dashMp) dashMp.textContent = '...';
+      if (dashUsers) dashUsers.textContent = '...';
+      if (dashSold) dashSold.textContent = '...';
+    }
+
+    async function refreshAllData() {
+      setLoadingState();
+      await Promise.all([loadProducts(), loadUsers()]);
+      renderDashboard();
+      renderStoreProducts();
+      renderMarketplace();
+      renderUsers();
+    }
+
+    async function loadProducts() {
+      try {
+        const qs = await window.DVDB.collection('products').orderBy('createdAt', 'desc').get();
+        appState.products = qs.docs.map((doc) => normaliseProduct(doc.data(), doc.id));
+      } catch (_) {
+        appState.products = [];
+      }
+    }
+
+    async function loadUsers() {
+      try {
+        const qs = await window.DVDB.collection('users').get();
+        appState.users = qs.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+      } catch (_) {
+        appState.users = [];
+      }
+    }
+
+    function normaliseProduct(data, id) {
+      if (typeof dvNormaliseProductData === 'function') {
+        const p = dvNormaliseProductData(data, id);
+        const numericPrice = typeof data.price === 'number' ? data.price : null;
+        const fallbackPrice = numericPrice !== null ? `${numericPrice.toFixed(2)}` : (data.price || '');
+        return {
+          ...p,
+          emoji: data.emoji || 'P',
+          price: data.priceDisplay || fallbackPrice || p.price,
+        };
+      }
+      return data;
+    }
+
+    function isStoreProduct(p) {
+      return p.isStoreProduct === true || p.role === 'admin' || p.source === 'admin';
+    }
+
+    function isMarketplaceProduct(p) {
+      return !isStoreProduct(p);
+    }
+
+    function soldValue(p) {
+      if (typeof p.soldCount === 'number' && Number.isFinite(p.soldCount)) return Math.max(0, p.soldCount);
+      if (p.sold === true || p.isSold === true || p.status === 'sold') return 1;
+      return 0;
+    }
+
+    function renderDashboard() {
+      const marketplace = appState.products.filter(isMarketplaceProduct);
+      const store = appState.products.filter(isStoreProduct);
+      const sold = appState.products.reduce((sum, item) => sum + soldValue(item), 0);
+
+      document.getElementById('dash-marketplace').textContent = marketplace.length;
+      document.getElementById('dash-store').textContent = store.length;
+      document.getElementById('dash-users').textContent = appState.users.length;
+      document.getElementById('dash-sold').textContent = sold;
+
+      const recent = document.getElementById('dash-recent');
+      recent.innerHTML = '';
+      const latest = marketplace.slice(0, 4);
+      if (latest.length === 0) {
+        recent.innerHTML = '<p style="text-align:center;color:var(--text-muted);padding:32px;font-size:14px;">No marketplace posts found.</p>';
+        return;
+      }
+      latest.forEach((p) => recent.appendChild(makeProductRow(p, 'marketplace')));
+    }
+
+    function makeProductRow(p, type) {
+      const row = document.createElement('div');
+      row.className = 'adm-product-row';
+      const meta = type === 'store' ? (p.category || p.sub || '') : `by ${p.seller} - ${p.category || p.sub || ''}`;
+      row.innerHTML = `
+        <div class="adm-product-emoji" style="background:${cardBg(p.category || p.sub)}">${p.emoji}</div>
+        <div class="adm-product-info">
+          <div class="adm-product-title">${p.title}</div>
+          <div class="adm-product-meta">${meta}</div>
+          <div class="adm-product-price">${p.price || ''}</div>
+        </div>
+        <button class="adm-del-btn" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+            <polyline points="3 6 5 6 21 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M10 11v6M14 11v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </button>
+      `;
+      row.querySelector('.adm-del-btn').addEventListener('click', () => deleteItem(p.firestoreId, type));
+      return row;
+    }
+
+    function renderStoreProducts() {
+      const list = document.getElementById('store-product-list');
+      const store = appState.products.filter(isStoreProduct);
+      list.innerHTML = '';
+      if (store.length === 0) {
+        list.innerHTML = '<p style="text-align:center;color:var(--text-muted);padding:32px;font-size:14px;">No store products found.</p>';
+        return;
+      }
+      store.forEach((p) => list.appendChild(makeProductRow(p, 'store')));
+    }
+
+    function renderMarketplace() {
+      const query = (document.getElementById('mp-search')?.value || '').trim().toLowerCase();
+      const list = document.getElementById('marketplace-list');
+      const marketplace = appState.products.filter(isMarketplaceProduct).filter((p) => {
+        if (!query) return true;
+        return (
+          (p.title || '').toLowerCase().includes(query) ||
+          (p.seller || '').toLowerCase().includes(query) ||
+          (p.category || '').toLowerCase().includes(query)
+        );
+      });
+
+      list.innerHTML = '';
+      if (marketplace.length === 0) {
+        list.innerHTML = '<p style="text-align:center;color:var(--text-muted);padding:32px;font-size:14px;">No posts found.</p>';
+        return;
+      }
+      marketplace.forEach((p) => list.appendChild(makeProductRow(p, 'marketplace')));
+    }
+
+    async function deleteItem(productId, type) {
+      if (!productId) return;
+
+      const confirmModal = document.getElementById('confirm-modal');
+      const titleEl = document.getElementById('confirm-title');
+      const descEl = document.getElementById('confirm-desc');
+      const btn = document.getElementById('confirm-action-btn');
+
+      titleEl.textContent = type === 'store' ? 'Delete Store Product?' : 'Delete Marketplace Post?';
+      descEl.textContent = type === 'store'
+        ? 'This product will be permanently removed from the store.'
+        : 'This post will be permanently removed from the marketplace.';
+
+      btn.onclick = async () => {
+        btn.disabled = true;
+        try {
+          await window.DVDB.collection('products').doc(productId).delete();
+          confirmModal.classList.remove('active');
+          showToast(type === 'store' ? 'Store product deleted' : 'Marketplace post deleted');
+          await refreshAllData();
+        } catch (_) {
+          showToast('Delete failed. Try again.');
+        } finally {
+          btn.disabled = false;
+        }
+      };
+
+      confirmModal.classList.add('active');
+    }
+
+    let pendingSendUserId = null;
+
+    function renderUsers() {
+      const list = document.getElementById('users-list');
+      list.innerHTML = '';
+
+      if (appState.users.length === 0) {
+        list.innerHTML = '<p style="text-align:center;color:var(--text-muted);padding:32px;font-size:14px;">No users found.</p>';
+        return;
+      }
+
+      appState.users.forEach((userDoc) => {
+        const name = userDoc.name || 'Unnamed User';
+        const email = userDoc.email || 'No email';
+        const coins = Number.isFinite(userDoc.coins) ? userDoc.coins : 0;
+        const role = userDoc.role || 'user';
+        const avatar = (name[0] || 'U').toUpperCase();
+
+        const row = document.createElement('div');
+        row.className = 'adm-user-row';
+        row.innerHTML = `
+          <div class="adm-user-av">${avatar}</div>
+          <div class="adm-user-info">
+            <div class="adm-user-name">${name}</div>
+            <div class="adm-user-email">${email}</div>
+            <div class="adm-user-coins">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="#f59e0b" stroke-width="2"/><path d="M12 7v2m0 6v2M9 12h6" stroke="#f59e0b" stroke-width="1.5" stroke-linecap="round"/></svg>
+              ${coins.toLocaleString()} Coins
+            </div>
+            <div class="adm-user-email" style="margin-top:4px;">Role: ${role}</div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:210px;">
+            <button class="adm-send-coins-btn" type="button" data-coin="10">+10</button>
+            <button class="adm-send-coins-btn" type="button" data-coin="50">+50</button>
+            <button class="adm-send-coins-btn" type="button" data-coin="100">+100</button>
+            <button class="adm-send-coins-btn" type="button" data-del="1" style="background:#ef4444;">Delete</button>
+          </div>
+        `;
+
+        row.querySelectorAll('[data-coin]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const amount = Number(btn.getAttribute('data-coin'));
+            await addCoinsToUser(userDoc.id, amount);
+          });
+        });
+
+        row.querySelector('[data-del]').addEventListener('click', async () => {
+          await deleteUser(userDoc.id, name);
+        });
+
+        list.appendChild(row);
+      });
+    }
+
+    function openCoinsModal(uid, name) {
+      pendingSendUserId = uid;
+      document.getElementById('coins-modal-user').textContent = name;
+      document.getElementById('coins-amount').value = '';
+      document.getElementById('coins-modal').classList.add('active');
+    }
+
+    async function confirmSendCoins() {
+      const amount = parseInt(document.getElementById('coins-amount').value, 10);
+      if (!amount || amount < 1 || !pendingSendUserId) {
+        alert('Enter a valid amount.');
+        return;
+      }
+      document.getElementById('coins-modal').classList.remove('active');
+      await addCoinsToUser(pendingSendUserId, amount);
+    }
+
+    async function addCoinsToUser(userId, amount) {
+      try {
+        await window.DVDB.collection('users').doc(userId).update({
+          coins: firebase.firestore.FieldValue.increment(amount),
+        });
+        showToast(`${amount} coins added`);
+        await refreshAllData();
+      } catch (_) {
+        showToast('Failed to add coins');
+      }
+    }
+
+    async function deleteUser(userId, name) {
+      const confirmModal = document.getElementById('confirm-modal');
+      const titleEl = document.getElementById('confirm-title');
+      const descEl = document.getElementById('confirm-desc');
+      const btn = document.getElementById('confirm-action-btn');
+
+      titleEl.textContent = 'Delete User Document?';
+      descEl.textContent = `Delete ${name} from users collection?`;
+
+      btn.onclick = async () => {
+        btn.disabled = true;
+        try {
+          await window.DVDB.collection('users').doc(userId).delete();
+          confirmModal.classList.remove('active');
+          showToast('User deleted');
+          await refreshAllData();
+        } catch (_) {
+          showToast('Failed to delete user');
+        } finally {
+          btn.disabled = false;
+        }
+      };
+
+      confirmModal.classList.add('active');
+    }
+
+    function showToast(msg) {
+      if (typeof dvShowToast === 'function') {
+        dvShowToast(msg, { className: 'adm-toast', bottom: '32px' });
+      }
+    }
+  </script>
+</body>
+</html>
